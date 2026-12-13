@@ -40,6 +40,11 @@ jobs:
       - name: Pull Vercel Project Settings
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
 
+      - name: Set Build Version
+        run: |
+          echo "Build Version: 1.0.${GITHUB_RUN_NUMBER}" > version.txt
+          sed -i "s/Build Version: 1.0/Build Version: 1.0.${GITHUB_RUN_NUMBER}/" index.html
+
       - name: Build Website
         run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
 

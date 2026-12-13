@@ -1,4 +1,3 @@
-
 name: CI-CD Pipeline
 
 on:
@@ -11,7 +10,6 @@ permissions:
   contents: read
 
 jobs:
-
   test:
     name: Automated Testing
     runs-on: ubuntu-latest
@@ -23,41 +21,27 @@ jobs:
       - name: Run Test Script
         run: bash tests/test.sh
 
-  build:
-    name: Build Application
+  deploy:
+    name: Build and Deploy to Vercel
     needs: test
     runs-on: ubuntu-latest
+
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Install Vercel CLI
+        run: npm install --global vercel
+
+      - name: Pull Vercel Project Settings
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
       - name: Build Website
-        run: |
-          mkdir dist
-          cp index.html style.css app.js dist/
-          echo "Version: 1.0.${GITHUB_RUN_NUMBER}" > dist/version.txt
-          echo "Build completed successfully"
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
 
-      - name: Upload Build Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    name: Deploy Website
-    needs: build
-    runs-on: ubuntu-latest
-
-    permissions:
-      pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Deploy Website to Vercel
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}

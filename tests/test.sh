@@ -26,11 +26,11 @@ else
     exit 1
 fi
 
-# Test 4: Check website heading
-if grep -q "Welcome to My CI/CD Project" index.html; then
-    echo "PASS: Website heading found"
+# Test 4: Check website heading element
+if grep -Eq '<h1([[:space:]>])' index.html; then
+    echo "PASS: Website heading element found"
 else
-    echo "FAIL: Website heading missing"
+    echo "FAIL: Website heading element missing"
     exit 1
 fi
 

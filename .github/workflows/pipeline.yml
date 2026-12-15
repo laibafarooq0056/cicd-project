@@ -50,3 +50,71 @@ jobs:
 
       - name: Deploy Website to Vercel
         run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+  jmeter:
+    name: JMeter Load Testing
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set Up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Apache JMeter
+        run: |
+          curl -fsSL https://dlcdn.apache.org/jmeter/binaries/apache-jmeter-5.6.3.tgz -o /tmp/apache-jmeter.tgz
+          tar -xzf /tmp/apache-jmeter.tgz -C /tmp
+          /tmp/apache-jmeter-5.6.3/bin/jmeter --version
+
+      - name: Run JMeter Load Test
+        run: |
+          mkdir -p jmeter-ci-results
+
+          /tmp/apache-jmeter-5.6.3/bin/jmeter \
+            -n \
+            -t cicd-vercel-load-test.jmx \
+            -l jmeter-ci-results/results.jtl \
+            -Jjmeter.save.saveservice.print_field_names=true \
+            -e \
+            -o jmeter-ci-results/html-report
+
+      - name: Verify Load Test Results
+        run: |
+          python3 - <<'PY'
+          import csv
+          import sys
+
+          with open("jmeter-ci-results/results.jtl", newline="") as f:
+              rows = list(csv.DictReader(f))
+
+          if not rows:
+              sys.exit("No JMeter samples were recorded.")
+
+          failures = [
+              row for row in rows
+              if row.get("success", "").lower() != "true"
+          ]
+
+          print("Total samples:", len(rows))
+          print("Failed samples:", len(failures))
+
+          if failures:
+              sys.exit("JMeter load test failed.")
+
+          print("JMeter load test passed!")
+          PY
+
+      - name: Upload JMeter Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-load-test-results
+          path: jmeter-ci-results/
+          if-no-files-found: ignore
+          retention-days: 14
